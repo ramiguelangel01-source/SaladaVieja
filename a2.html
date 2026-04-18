@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmacia Ruiz Aragón</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body class="bg-light d-flex justify-content-center align-items-center min-vh-100">
+
+    <div class="card p-4 rounded-4 shadow-lg text-center" style="max-width: 420px; width: 100%;">
+
+        <p class="mb-0">Bienvenido,</p>
+        <p class="fw-bold mb-3" id="nombreRol"></p>
+        <img src="logo.jpg" alt="logo" class="logo-farmacia d-block mx-auto mb-4">
+
+        <!-- MENÚ -->
+        <div id="menu" class="gap-2" style="display:grid">
+            <button class="btn btn-success" onclick="abrirSeccion('ventas')">Ventas</button>
+            <button id="btnCompras" class="btn btn-success" onclick="abrirSeccion('compras')">Compras</button>
+            <button id="btnPedidos" class="btn btn-success" onclick="abrirSeccion('pedidos')">Pedidos</button>
+            <button class="btn btn-success mt-3" onclick="salir()">Salir</button>
+        </div>
+
+        <!-- VENTAS -->
+        <div id="ventas" style="display:none">
+            <h4 class="mb-3">Ventas</h4>
+            <select id="listaMedicamentos" class="form-select text-center mb-2"></select>
+            <input type="number" id="cantidadVenta" class="form-control text-center mb-3" min="1" placeholder="Cantidad a vender">
+            <button class="btn btn-success w-100 mb-2" onclick="realizarVenta()">Vender</button>
+            <button class="btn btn-success w-100" onclick="volverMenu()">Volver al menú</button>
+        </div>
+
+        <!-- COMPRAS: buscar -->
+        <div id="compras" style="display:none">
+            <h4 class="mb-3">Compras</h4>
+            <input type="text" id="referencia" class="form-control text-center mb-2" placeholder="Nombre del medicamento">
+            <button class="btn btn-success w-100 mb-2" onclick="comprobar()">Comprobar</button>
+            <button class="btn btn-success w-100" onclick="volverMenu()">Volver al menú</button>
+        </div>
+
+        <!-- COMPRAS: existe -->
+        <div id="stockExiste" style="display:none">
+            <h4 class="mb-3">Medicamento encontrado</h4>
+            <input type="text" id="infoExiste" class="form-control text-center mb-2" readonly>
+            <input type="number" id="cantidadCompra" class="form-control text-center mb-3" min="1" placeholder="Cantidad a añadir">
+            <button class="btn btn-success w-100 mb-2" onclick="sumarStock()">Actualizar stock</button>
+            <button class="btn btn-success w-100" onclick="volverMenu()">Volver al menú</button>
+        </div>
+
+        <!-- COMPRAS: nuevo -->
+        <div id="altaNuevo" style="display:none">
+            <h4 class="mb-3">Nuevo medicamento</h4>
+            <input type="text" id="codProducto" class="form-control text-center mb-2" placeholder="Código del producto">
+            <input type="text" id="nombreNuevo" class="form-control text-center mb-2" readonly>
+            <input type="number" id="stockNuevo" class="form-control text-center mb-3" placeholder="Stock inicial">
+            <button class="btn btn-success w-100 mb-2" onclick="añadirProducto()">Añadir producto</button>
+            <button class="btn btn-success w-100" onclick="volverMenu()">Volver al menú</button>
+        </div>
+
+        <!-- PEDIDOS -->
+        <div id="pedidos" style="display:none">
+            <h4 class="mb-3">Pedidos (stock menor a 5)</h4>
+            <table id="tablaPedidos" class="table table-bordered table-hover"></table>
+            <button class="btn btn-success w-100" onclick="volverMenu()">Volver al menú</button>
+        </div>
+
+    </div>
+
+    <script>
+
+        // ── LISTA DE TODAS LAS SECCIONES ──────────────────────────────────────────
+        var todasLasSecciones = ["ventas", "compras", "stockExiste", "altaNuevo", "pedidos"];
+
+        // ── VALIDACIÓN DE USUARIO ─────────────────────────────────────────────────
+        var usuario  = localStorage.getItem("usuario");
+        var password = localStorage.getItem("password");
+
+        var usuarios = [
+            { user: "01", pass: "1111", rol: "Administrador" },
+            { user: "02", pass: "2222", rol: "Vendedor" },
+            { user: "03", pass: "3333", rol: "Vendedor" }
+        ];
+
+        var rol = null;
+        for (var i = 0; i < usuarios.length; i++) {
+            if (usuario === usuarios[i].user && password === usuarios[i].pass) {
+                rol = usuarios[i].rol;
+                break;
+            }
+        }
+
+        if (rol === null) {
+            alert("No estás autorizado");
+            localStorage.clear();
+            window.location.href = "a1.html";
+        }
+
+        document.getElementById("nombreRol").textContent = rol;
+
+        if (rol !== "Administrador") {
+            document.getElementById("btnCompras").style.display = "none";
+            document.getElementById("btnPedidos").style.display = "none";
+        }
+
+        // ── MEDICAMENTOS INICIALES ────────────────────────────────────────────────
+        var medicamentosIniciales = [
+            { nombre: "aspirina",    cod: "M1", stock: 10 },
+            { nombre: "paracetamol", cod: "M2", stock: 20 },
+            { nombre: "ibuprofeno",  cod: "M3", stock: 30 },
+            { nombre: "dalsy",       cod: "M4", stock: 40 },
+            { nombre: "mercromina",  cod: "M5", stock: 1  }
+        ];
+
+        medicamentosIniciales.forEach(function(med) {
+            if (!localStorage.getItem(med.nombre)) {
+                localStorage.setItem(med.nombre, med.cod + ";" + med.stock);
+            }
+        });
+
+        // ── NAVEGACIÓN ────────────────────────────────────────────────────────────
+        function abrirSeccion(cual) {
+            document.getElementById("menu").style.display = "none";
+
+            todasLasSecciones.forEach(function(id) {
+                document.getElementById(id).style.display = "none";
+            });
+
+            document.getElementById(cual).style.display = "block";
+
+            if (cual === "ventas")  cargarListaMedicamentos();
+            if (cual === "pedidos") cargarTablaPedidos();
+        }
+
+        function volverMenu() {
+            todasLasSecciones.forEach(function(id) {
+                document.getElementById(id).style.display = "none";
+            });
+            document.getElementById("referencia").value = "";
+            document.getElementById("menu").style.display = "grid";
+        }
+
+        // ── VENTAS ────────────────────────────────────────────────────────────────
+        function cargarListaMedicamentos() {
+            var select = document.getElementById("listaMedicamentos");
+            select.innerHTML = "";
+            for (var i = 0; i < localStorage.length; i++) {
+                var clave = localStorage.key(i);
+                var valor = localStorage.getItem(clave);
+                if (valor && valor.includes(";")) {
+                    var opcion = document.createElement("option");
+                    opcion.value = clave;
+                    opcion.text  = clave.toUpperCase();
+                    select.add(opcion);
+                }
+            }
+        }
+
+        function realizarVenta() {
+            var med         = document.getElementById("listaMedicamentos").value;
+            var cantidad    = parseInt(document.getElementById("cantidadVenta").value);
+            var datos       = localStorage.getItem(med).split(";");
+            var stockActual = parseInt(datos[1]);
+
+            if (isNaN(cantidad) || cantidad <= 0) { alert("Cantidad no válida"); return; }
+            if (cantidad > stockActual)            { alert("Stock insuficiente: " + stockActual); return; }
+
+            localStorage.setItem(med, datos[0] + ";" + (stockActual - cantidad));
+            alert("Vendidas " + cantidad + " unidades de " + med.toUpperCase() + ". Nuevo stock: " + (stockActual - cantidad));
+            volverMenu();
+        }
+
+        // ── COMPRAS ───────────────────────────────────────────────────────────────
+        function comprobar() {
+            var nombre = document.getElementById("referencia").value.trim().toLowerCase();
+            if (nombre === "") { alert("Introduce el nombre del medicamento"); return; }
+
+            var datos = localStorage.getItem(nombre);
+            if (datos !== null) {
+                document.getElementById("infoExiste").value = nombre.toUpperCase() + " — stock actual: " + datos.split(";")[1];
+                abrirSeccion("stockExiste");
+            } else {
+                document.getElementById("nombreNuevo").value = nombre;
+                abrirSeccion("altaNuevo");
+            }
+        }
+
+        function sumarStock() {
+            var nombre   = document.getElementById("referencia").value.trim().toLowerCase();
+            var datos    = localStorage.getItem(nombre).split(";");
+            var cantidad = parseInt(document.getElementById("cantidadCompra").value);
+
+            if (isNaN(cantidad) || cantidad <= 0) { alert("Cantidad no válida"); return; }
+
+            var nuevoStock = parseInt(datos[1]) + cantidad;
+            localStorage.setItem(nombre, datos[0] + ";" + nuevoStock);
+            alert("Stock actualizado. Nuevo stock de " + nombre.toUpperCase() + ": " + nuevoStock);
+            volverMenu();
+        }
+
+        function añadirProducto() {
+            var cod    = document.getElementById("codProducto").value.trim().toUpperCase();
+            var nombre = document.getElementById("nombreNuevo").value.trim().toLowerCase();
+            var stock  = parseInt(document.getElementById("stockNuevo").value);
+
+            if (cod === "" || isNaN(stock) || stock < 0) { alert("Rellena todos los campos correctamente"); return; }
+
+            localStorage.setItem(nombre, cod + ";" + stock);
+            alert("Medicamento añadido: " + nombre.toUpperCase());
+            volverMenu();
+        }
+
+        // ── PEDIDOS ───────────────────────────────────────────────────────────────
+        function cargarTablaPedidos() {
+            var tabla = document.getElementById("tablaPedidos");
+            tabla.innerHTML = "<tr><th>Medicamento</th><th>Código</th><th>Stock</th></tr>";
+            var hayPedidos = false;
+
+            for (var i = 0; i < localStorage.length; i++) {
+                var clave = localStorage.key(i);
+                if (clave === "usuario" || clave === "password") continue;
+                var valor = localStorage.getItem(clave);
+                if (valor && valor.includes(";")) {
+                    var partes = valor.split(";");
+                    var stock  = parseInt(partes[1]);
+                    if (stock < 5) {
+                        tabla.innerHTML += "<tr><td>" + clave.toUpperCase() + "</td><td>" + partes[0] + "</td><td>" + stock + "</td></tr>";
+                        hayPedidos = true;
+                    }
+                }
+            }
+
+            if (!hayPedidos) {
+                tabla.innerHTML += "<tr><td colspan='3'>No hay medicamentos con stock bajo</td></tr>";
+            }
+        }
+
+        // ── SALIR ─────────────────────────────────────────────────────────────────
+        function salir() {
+            localStorage.clear();
+            window.location.href = "a1.html";
+        }
+
+        // ── SEGURIDAD ─────────────────────────────────────────────────────────────
+        document.addEventListener("contextmenu", function(e) { e.preventDefault(); });
+        document.onkeydown = function(e) {
+            if (e.keyCode === 123) return false;
+            if (e.ctrlKey && e.keyCode === 85) return false;
+            if (e.ctrlKey && e.shiftKey && (e.keyCode === 73 || e.keyCode === 74)) return false;
+        };
+
+    </script>
+
+</body>
+</html>
